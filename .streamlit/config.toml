@@ -1,0 +1,3 @@
+[client]
+# Hide developer controls while keeping the standard viewer menu.
+toolbarMode = "viewer"
