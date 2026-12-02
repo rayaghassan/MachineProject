@@ -23,6 +23,10 @@ from split_dataset import (
 
 
 def load_training_rows():
+    return load_saved_partitions("train_indices")[0]
+
+
+def load_saved_partitions(*partition_keys):
     split = json.loads((PROJECT_DIR / SPLIT_FILE).read_text(encoding="utf-8"))
     source = (PROJECT_DIR / SOURCE_CSV).read_bytes()
     if (
@@ -39,13 +43,22 @@ def load_training_rows():
     if split.get("group_columns") != FEATURES:
         raise ValueError("The saved split must group by the retained input columns.")
 
-    train_indices = set(train)
+    # Keep source order within each partition, as in the original training loader.
+    partition_by_index = {}
+    for key in partition_keys:
+        partition_by_index.update((index, key) for index in split[key])
+    rows = {key: [] for key in partition_keys}
     reader = csv.DictReader(io.StringIO(source.decode("utf-8-sig"), newline=""))
-    rows = [row for index, row in enumerate(reader) if index in train_indices]
-    if len(rows) != len(train_indices):
-        raise ValueError("Some Phase 1 training indices are outside the CSV.")
-    data = pd.DataFrame(rows).replace(r"^\s*$", float("nan"), regex=True)
-    return data.apply(pd.to_numeric, errors="raise")
+    for index, row in enumerate(reader):
+        if index in partition_by_index:
+            rows[partition_by_index[index]].append(row)
+    partitions = []
+    for key in partition_keys:
+        if len(rows[key]) != len(split[key]):
+            raise ValueError(f"Some {key} are outside the CSV.")
+        data = pd.DataFrame(rows[key]).replace(r"^\s*$", float("nan"), regex=True)
+        partitions.append(data.apply(pd.to_numeric, errors="raise"))
+    return partitions
 
 
 def audit_training_rows(data, features):
@@ -71,10 +84,10 @@ def audit_training_rows(data, features):
         print(f"{column} | {values.dtype} | {values.min()} | {values.max()} | {flagged}")
 
 
-def make_preprocessor():
+def make_preprocessor(scale_numeric=True):
     numeric = Pipeline([
         ("impute", SimpleImputer(strategy="median")),
-        ("scale", StandardScaler()),
+        ("scale", StandardScaler() if scale_numeric else "passthrough"),
     ])
     categorical = Pipeline([
         ("impute", SimpleImputer(strategy="most_frequent")),
@@ -90,6 +103,12 @@ def make_pipeline(classifier):
     return Pipeline([("preprocess", make_preprocessor()), ("classifier", classifier)])
 
 
+def make_grouped_folds(features, labels):
+    groups = features.groupby(FEATURES, sort=False, dropna=False).ngroup()
+    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
+    return list(splitter.split(features, labels, groups))
+
+
 def main():
     data = load_training_rows()
     features = data[FEATURES]
@@ -98,8 +117,7 @@ def main():
 
     # Keep identical selected inputs together to avoid duplicate leakage between folds.
     groups = features.groupby(FEATURES, sort=False, dropna=False).ngroup()
-    splitter = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=SEED)
-    folds = list(splitter.split(features, labels, groups))
+    folds = make_grouped_folds(features, labels)
     print(f"Unique input profiles: {groups.nunique()}")
     print(f"Profiles with conflicting labels: {(labels.groupby(groups).nunique() > 1).sum()}")
     print("Validation folds (rows, churned):", [

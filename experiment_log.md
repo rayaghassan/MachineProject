@@ -156,3 +156,137 @@ The script reuses the first of the five Phase 2 stratified group validation fold
 | Grouped validation fold 1 | 5 | 512/512 | 100.00% |
 
 Both classifiers matched the hand calculations. There were zero prediction differences in the grouped fold. Scikit-learn can select a different neighbor when equal distances straddle the cutoff, so exact agreement depends on which neighbors get to vote in that case. The separate NumPy cutoff check passed.
+
+## Phase 4 · Model and threshold selection
+
+Run from the project root in PowerShell with the pinned requirements installed:
+
+```powershell
+py -3.12 model_selection.py
+```
+
+All candidates use the same five shuffled stratified group folds (seed 42) on the 2,514 saved training rows. Grouping uses all ten eligible raw inputs, including when a classifier uses fewer inputs. All preprocessing and feature selection are fitted on each fold's fit rows. The 636 holdout rows remain reserved for Phase 5.
+
+### Experiment settings
+
+- **Scaling.** Compare KNN with `k=5`, uniform voting, and Euclidean distance (Minkowski with `p=2`) with and without `StandardScaler`. Both versions still use median imputation for numeric inputs and most-frequent imputation and one-hot encoding for categoricals.
+- **Feature selection.** Compare scaled KNN with `k=5` using all ten inputs against the same classifier using the top six original inputs. Rank inputs by the ANOVA F statistic between each processed feature and the binary churn label in the fit rows. For a one-hot encoded input, use its highest individual indicator score and retain all its indicators if selected. Constant columns receive zero. Ties follow the original feature order. The subset is learned separately in each fold.
+- **Tuning.** Compare scaled KNN with `k` of 1, 3, 5, 11, and 21 and Random Forest with `max_depth` of 3, 6, 12, and unlimited. These candidates use all ten inputs. Each forest uses 100 trees, seed 42, and the pinned scikit-learn defaults for other settings.
+- **Cost assumption.** An unnecessary outreach (false positive) costs 1 unit and a missed churner (false negative) costs 5 units. These are illustrative relative weights. The objective assigns zero penalty to correct decisions and assumes no outreach capacity limit.
+
+### Fit versus validation
+
+These are unweighted means of five fold scores using the default class decision. The next table pools one out-of-fold prediction per row, so pooled F1 and AUC can differ from the fold means.
+
+| Candidate | Fit F1 | Validation F1 | Fit AUC | Validation AUC |
+| --- | ---: | ---: | ---: | ---: |
+| KNN k=5, scaled | 0.859 | 0.793 | 0.989 | 0.958 |
+| KNN k=5, unscaled | 0.607 | 0.414 | 0.932 | 0.797 |
+| KNN k=5, scaled, top 6 | 0.793 | 0.749 | 0.982 | 0.935 |
+| KNN k=1, scaled | 0.955 | 0.784 | 0.980 | 0.875 |
+| KNN k=3, scaled | 0.890 | 0.790 | 0.992 | 0.934 |
+| KNN k=11, scaled | 0.817 | 0.759 | 0.983 | 0.965 |
+| KNN k=21, scaled | 0.754 | 0.720 | 0.974 | 0.959 |
+| Random Forest depth=3 | 0.531 | 0.520 | 0.926 | 0.914 |
+| Random Forest depth=6 | 0.750 | 0.666 | 0.974 | 0.949 |
+| Random Forest depth=12 | 0.954 | 0.768 | 0.999 | 0.979 |
+| Random Forest depth=None | 0.964 | 0.793 | 0.999 | 0.979 |
+
+- **Scaling.** Scaling raised mean validation F1 from 0.414 to 0.793 and mean validation ROC-AUC from 0.797 to 0.958. Without scaling, large-unit inputs such as seconds of use can dominate Euclidean distance. On the pooled validation rows, scaling reduced missed churners from 257 to 89 and false flags from 137 to 68.
+- **Subset.** Each of the five folds independently selected the same six inputs: `Complains`, `Frequency of use`, `Seconds of Use`, `Distinct Called Numbers`, `Frequency of SMS`, and `Charge  Amount`. Keeping all ten improved mean validation F1 (0.793 versus 0.749) and AUC (0.958 versus 0.935).
+- **KNN tuning.** At `k=1`, fit F1 was 0.955 while validation F1 was 0.784, and validation AUC fell to 0.875. The large gap is consistent with overfitting. Fit rows also serve as their own neighbors, which makes the fit scores optimistic. At `k=21`, fit and validation F1 both fell compared with `k=5`, which is consistent with oversmoothing at the default decision rule. Validation AUC stayed close, so evidence of underfitting across thresholds is weaker.
+- **Forest tuning.** Depth 3 had low fit and validation F1 and lower AUC in both partitions of the folds, consistent with underfitting. Deeper trees widened the fit–validation gap. Even so, validation performance improved with depth in this grid, so the gap alone does not show that capping depth improved generalization.
+
+### Pooled out-of-fold metrics at the default decision
+
+The positive class is `Churn=1`. For the default decision, scores strictly above 0.5 predict churn, with exact ties assigned to class 0. The validation confusion matrices are shown as TN, FP, FN, TP. Cost is `FP + 5 × FN`.
+
+| Candidate | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| KNN k=5, scaled | 0.819 | 0.775 | 0.796 | 0.958 | 2050 | 68 | 89 | 307 | 513 |
+| KNN k=5, unscaled | 0.504 | 0.351 | 0.414 | 0.793 | 1981 | 137 | 257 | 139 | 1422 |
+| KNN k=5, scaled, top 6 | 0.776 | 0.725 | 0.749 | 0.935 | 2035 | 83 | 109 | 287 | 628 |
+| KNN k=1, scaled | 0.774 | 0.795 | 0.785 | 0.876 | 2026 | 92 | 81 | 315 | 497 |
+| KNN k=3, scaled | 0.810 | 0.775 | 0.792 | 0.935 | 2046 | 72 | 89 | 307 | 517 |
+| KNN k=11, scaled | 0.829 | 0.710 | 0.765 | 0.965 | 2060 | 58 | 115 | 281 | 633 |
+| KNN k=21, scaled | 0.840 | 0.636 | 0.724 | 0.959 | 2070 | 48 | 144 | 252 | 768 |
+| Random Forest depth=3 | 0.919 | 0.374 | 0.531 | 0.912 | 2105 | 13 | 248 | 148 | 1253 |
+| Random Forest depth=6 | 0.816 | 0.571 | 0.672 | 0.949 | 2067 | 51 | 170 | 226 | 901 |
+| Random Forest depth=12 | 0.844 | 0.712 | 0.773 | 0.979 | 2066 | 52 | 114 | 282 | 622 |
+| Random Forest depth=None | 0.858 | 0.745 | 0.797 | 0.979 | 2069 | 49 | 101 | 295 | 554 |
+
+### Threshold and pipeline choice
+
+For each candidate, test every distinct out-of-fold churn score as an inclusive threshold, plus the all-negative decision. Minimize the assumed cost, break ties by fewer missed churners, and then take the higher threshold within the candidate. Across candidates, break remaining cost and missed-churn ties by higher pooled ROC-AUC. The same CV predictions guide model and threshold selection, so these metrics describe the selection run and can be optimistic. Phase 5 will use the reserved holdout for the final evaluation.
+
+| Candidate | Threshold | Cost | FN |
+| --- | ---: | ---: | ---: |
+| KNN k=5, scaled | 0.2 | 338 | 18 |
+| KNN k=5, unscaled | 0.2 | 1020 | 58 |
+| KNN k=5, scaled, top 6 | 0.2 | 466 | 29 |
+| KNN k=1, scaled | 1.0 | 497 | 81 |
+| KNN k=3, scaled | 0.3333333333333333 | 362 | 36 |
+| KNN k=11, scaled | 0.18181818181818182 | 353 | 19 |
+| KNN k=21, scaled | 0.23809523809523808 | 378 | 29 |
+| Random Forest depth=3 | 0.1821961628003209 | 695 | 90 |
+| Random Forest depth=6 | 0.13022683893826248 | 547 | 35 |
+| Random Forest depth=12 | 0.2188690840235245 | 231 | 18 |
+| Random Forest depth=None | 0.23 | 226 | 20 |
+
+**Selected pipeline.** Use `candidate_pipelines()["Random Forest depth=None"]` from `model_selection.py`. It uses all ten eligible inputs, no feature selector, seven median-imputed and standardized numeric inputs, and three most-frequent-imputed, one-hot encoded categorical inputs. The forest has 100 trees, unlimited depth, Gini splits, square-root feature sampling, bootstrap sampling, no class weighting, and `random_state=42`. Use the `predict_proba` score for class `1` and predict churn when the score is **at least 0.23**. This score is the model's probability estimate and was not separately calibrated.
+
+| Decision for selected forest | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Default | 0.858 | 0.745 | 0.797 | 0.979 | 2069 | 49 | 101 | 295 | 554 |
+| Threshold 0.23 | 0.749 | 0.949 | 0.837 | 0.979 | 1992 | 126 | 20 | 376 | 226 |
+
+Under the assumed costs, the threshold trades 77 extra false alarms for 81 fewer missed churners. ROC-AUC is unchanged because the ranking scores are unchanged.
+
+**Failed trials and reproducibility.** All 11 candidates completed all five folds with the pinned dependencies on Python 3.12.16. A rerun initially returned slightly different KNN metrics under a different thread configuration. The script now limits native thread pools to one thread during scoring, and the tables record that run. The forest and its selected threshold were unchanged.
+
+## Phase 5 · Final holdout evaluation
+
+Run from the project root in PowerShell with the pinned requirements installed:
+
+```powershell
+py -3.12 evaluate_model.py
+```
+
+The saved grouped split supplies 2,514 fit rows and 636 holdout rows (537 stayed and 99 churned). The loader checks the source CSV SHA-256 against the split before using the saved indices. The pipeline is fitted once on all fit rows using the exact Phase 4 Random Forest candidate: 100 trees, unlimited depth, Gini splits, square-root feature sampling, bootstrap sampling, no class weights, and seed 42. It retains all ten inputs and reuses the Phase 4 preprocessing, with no feature selector. Churn is flagged when the class-1 `predict_proba` score is at least **0.23**. The same fitted pipeline and threshold are used for every check.
+
+### Robustness settings
+
+Each scenario starts from the original holdout inputs and preserves all 636 labels. Perturbations are independent across scenarios.
+
+- **Missing inputs.** NumPy seed 42 uniformly masks 636 of 6,360 input cells (10%) without replacement across all ten inputs. The saved training medians and modes fill the missing numeric and categorical values.
+- **Numeric noise.** NumPy seed 43 adds independent zero-mean Gaussian noise to the seven numeric inputs. Its standard deviation is 10% of the respective input's population standard deviation in training. Values are rounded back to integers and floored at zero. Charge codes are also capped at the highest training code (10). Categorical inputs remain as recorded.
+- **Reduced voice usage.** Simulate a systematic decline in measured voice activity by halving `Seconds of Use`, `Frequency of use`, and `Distinct Called Numbers` for every holdout row, rounding down. Remaining inputs and labels stay as recorded.
+
+The cost remains illustrative, at five units per missed churner and one per unnecessary outreach. A false positive is a stayer flagged for outreach, which can consume staff time, an incentive, or a limited contact slot. A false negative is a churner who receives no flag, which can leave the team without a chance to intervene.
+
+### Results on the holdout
+
+Precision, recall, and F1 use the frozen decision threshold. ROC-AUC uses the underlying class-1 scores. Cost is `5 × FN + FP`.
+
+| Scenario | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP | Cost |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Clean holdout | 0.808 | 0.980 | 0.886 | 0.992 | 514 | 23 | 2 | 97 | 33 |
+| Missing inputs | 0.709 | 0.960 | 0.815 | 0.984 | 498 | 39 | 4 | 95 | 59 |
+| Numeric noise | 0.746 | 0.949 | 0.836 | 0.985 | 505 | 32 | 5 | 94 | 57 |
+| Reduced voice usage | 0.432 | 0.899 | 0.584 | 0.945 | 420 | 117 | 10 | 89 | 167 |
+
+Clean confusion matrix with actual labels as rows and predicted labels as columns:
+
+| Actual / Predicted | Stayed (0) | Churned (1) |
+| --- | ---: | ---: |
+| Stayed (0) | 514 | 23 |
+| Churned (1) | 2 | 97 |
+
+- **Clean.** The pipeline flagged 97 of 99 churners and 23 of 537 stayers, for 33 cost units.
+- **Missing inputs.** Compared with the clean holdout, there were 16 more false positives and two more false negatives. F1 fell from 0.886 to 0.815, and cost rose from 33 to 59.
+- **Numeric noise.** There were nine more false positives and three more false negatives. F1 fell to 0.836, and cost rose to 57.
+- **Reduced voice usage.** There were 94 more false positives and eight more false negatives. F1 fell to 0.584, and cost rose to 167. The model flagged substantially more stayers in this scenario, which could stretch outreach capacity.
+
+### Saved model
+
+`churn_random_forest.joblib` contains the fitted `pipeline`, inclusive `threshold` (0.23), `feature_columns` in expected order, `positive_label` (1), and `score_method` (`predict_proba`). The future app can pass raw inputs to the saved pipeline using the exact feature headers. The run used Python 3.12.16 with the pinned requirements. All four evaluations completed.
