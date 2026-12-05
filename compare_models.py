@@ -1,5 +1,4 @@
 import csv
-import hashlib
 import io
 import json
 
@@ -19,6 +18,7 @@ from sklearn.tree import DecisionTreeClassifier
 
 from split_dataset import (
     CATEGORICAL, FEATURES, NUMERIC, PROJECT_DIR, SEED, SOURCE_CSV, SPLIT_FILE, TARGET,
+    csv_fingerprint,
 )
 
 
@@ -31,7 +31,7 @@ def load_saved_partitions(*partition_keys):
     source = (PROJECT_DIR / SOURCE_CSV).read_bytes()
     if (
         split["source_csv"] != SOURCE_CSV.as_posix()
-        or split["source_sha256"] != hashlib.sha256(source).hexdigest()
+        or split["source_sha256"] != csv_fingerprint(source)
         or split["index_base"] != 0
     ):
         raise ValueError("The CSV or index convention does not match the Phase 1 split.")

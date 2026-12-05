@@ -22,6 +22,11 @@ FEATURES = NUMERIC + CATEGORICAL
 TARGET = "Churn"
 
 
+def csv_fingerprint(source_bytes):
+    """Hash the CSV consistently on LF and CRLF checkouts."""
+    return hashlib.sha256(source_bytes.replace(b"\r\n", b"\n")).hexdigest()
+
+
 def main():
     source_path = PROJECT_DIR / SOURCE_CSV
     source_bytes = source_path.read_bytes()
@@ -62,7 +67,7 @@ def main():
 
     split = {
         "source_csv": SOURCE_CSV.as_posix(),
-        "source_sha256": hashlib.sha256(source_bytes).hexdigest(),
+        "source_sha256": csv_fingerprint(source_bytes),
         "source_row_count": len(labels),
         "index_base": 0,
         "seed": SEED,
