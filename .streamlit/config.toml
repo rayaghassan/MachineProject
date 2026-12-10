@@ -1,3 +1,10 @@
 [client]
-# Hide developer controls while keeping the standard viewer menu.
 toolbarMode = "viewer"
+
+[theme]
+base = "light"
+primaryColor = "#008c8c"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f6f7"
+textColor = "#183650"
+font = "sans serif"
