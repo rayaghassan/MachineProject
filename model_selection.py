@@ -4,18 +4,20 @@ from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
+import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_selection import f_classif
-from sklearn.metrics import (
-    confusion_matrix, f1_score, precision_score, recall_score, roc_auc_score, roc_curve,
-)
+from sklearn.metrics import confusion_matrix, f1_score, roc_auc_score
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
 
-from compare_models import load_training_rows, make_grouped_folds, make_preprocessor
-from split_dataset import FEATURES, NUMERIC, SEED, TARGET
+from compare_models import (
+    binary_metrics, load_training_rows, make_grouped_folds, make_preprocessor,
+)
+from churn_prediction import FROZEN_THRESHOLD
+from split_dataset import FEATURES, NUMERIC, PROJECT_DIR, SEED, TARGET
 
 FALSE_POSITIVE_COST = 1
 FALSE_NEGATIVE_COST = 5
@@ -127,41 +129,67 @@ def evaluate_candidate(pipeline, features, labels, folds):
 
 
 def find_threshold(labels, scores):
-    # Include every observed score boundary and the all-negative option.
-    fpr, tpr, thresholds = roc_curve(labels, scores, drop_intermediate=False)
-    positives = np.count_nonzero(labels)
-    false_positives = np.rint(fpr * (len(labels) - positives)).astype(int)
-    false_negatives = positives - np.rint(tpr * positives).astype(int)
-    costs = FALSE_POSITIVE_COST * false_positives + FALSE_NEGATIVE_COST * false_negatives
-    # The ROC thresholds are descending, so remaining ties favor the higher threshold.
-    best = min(range(len(costs)), key=lambda i: (costs[i], false_negatives[i]))
-    return thresholds[best], costs[best], false_negatives[best]
+    """Choose an inclusive score boundary by exact confusion counts."""
+    thresholds = np.r_[np.inf, np.unique(scores)[::-1]]
+    candidates = []
+    for threshold in thresholds:
+        predictions = scores >= threshold
+        matrix = confusion_matrix(labels, predictions, labels=[0, 1])
+        fp, fn = matrix[0, 1], matrix[1, 0]
+        cost = FALSE_POSITIVE_COST * fp + FALSE_NEGATIVE_COST * fn
+        candidates.append((cost, fn, -threshold, threshold))
+    cost, misses, _, threshold = min(candidates)
+    return threshold, cost, misses
+
+
+def run_candidate_experiments():
+    data = load_training_rows()
+    features, labels = data[FEATURES], data[TARGET]
+    labels = labels.to_numpy()
+    folds = make_grouped_folds(features, labels)
+    results = {
+        name: evaluate_candidate(pipeline, features, labels, folds)
+        for name, pipeline in candidate_pipelines().items()
+    }
+    threshold_choices = {
+        name: find_threshold(labels, result.scores)
+        for name, result in results.items()
+    }
+
+    rows = []
+    for name, result in results.items():
+        pooled = binary_metrics(labels, result.predictions, result.scores)
+        threshold, cost, misses = threshold_choices[name]
+        rows.append({
+            "candidate": name,
+            "fit_f1": result.train_f1,
+            "fold_mean_f1": result.fold_f1,
+            "fit_roc_auc": result.train_auc,
+            "fold_mean_roc_auc": result.fold_auc,
+            **{f"oof_{key}": value for key, value in pooled.items()},
+            "cost_minimizing_threshold": float(threshold),
+            "cost_minimizing_cost": int(cost),
+            "cost_minimizing_fn": int(misses),
+        })
+    results_dir = PROJECT_DIR / "results"
+    results_dir.mkdir(exist_ok=True)
+    pd.DataFrame(rows).to_csv(results_dir / "tuning_experiments.csv", index=False)
+    return labels, folds, results, threshold_choices
 
 
 def print_validation_row(name, labels, predictions, scores):
-    precision = precision_score(labels, predictions, zero_division=0)
-    recall = recall_score(labels, predictions, zero_division=0)
-    f1 = f1_score(labels, predictions, zero_division=0)
-    auc = roc_auc_score(labels, scores)
-    tn, fp, fn, tp = confusion_matrix(labels, predictions, labels=[0, 1]).ravel()
-    cost = FALSE_POSITIVE_COST * fp + FALSE_NEGATIVE_COST * fn
-    print(f"| {name} | {precision:.3f} | {recall:.3f} | {f1:.3f} | {auc:.3f} "
-          f"| {tn} | {fp} | {fn} | {tp} | {cost} |")
+    metrics = binary_metrics(labels, predictions, scores)
+    cells = [f"{metrics[key]:.3f}" for key in ("precision", "recall", "f1", "roc_auc")]
+    cells.extend(str(metrics[key]) for key in ("tn", "fp", "fn", "tp"))
+    cost = FALSE_POSITIVE_COST * metrics["fp"] + FALSE_NEGATIVE_COST * metrics["fn"]
+    print(f"| {name} | " + " | ".join(cells) + f" | {cost} |")
 
 
 def main():
-    data = load_training_rows()
-    features, labels = data[FEATURES], data[TARGET]
-    folds = make_grouped_folds(features, labels)
-    labels = labels.to_numpy()
+    labels, folds, results, threshold_choices = run_candidate_experiments()
     print(f"Training partition: {len(labels)} rows, {len(folds)} grouped folds")
 
-    results = {}
-    threshold_choices = {}
-    for name, pipeline in candidate_pipelines().items():
-        result = evaluate_candidate(pipeline, features, labels, folds)
-        results[name] = result
-        threshold_choices[name] = find_threshold(labels, result.scores)
+    for name, result in results.items():
         if result.selected_inputs:
             print("Top-six selection counts:", dict(result.selected_inputs))
 
@@ -188,8 +216,15 @@ def main():
     winner = min(results, key=selection_key)
     threshold, _, _ = threshold_choices[winner]
     chosen_scores = results[winner].scores
-    print(f"\nSelected: {winner}; predict_proba for Churn=1 >= {float(threshold)!r}")
+    print("\nRerun search preference (exploratory; not adopted): "
+          f"{winner}; predict_proba for Churn=1 >= {float(threshold)!r}")
     print_validation_row("Selected threshold", labels, chosen_scores >= threshold, chosen_scores)
+
+    frozen = results["Random Forest depth=None"]
+    frozen_predictions = frozen.scores >= FROZEN_THRESHOLD
+    print(f"\nFrozen decision, rechecked on this rerun's OOF rows: "
+          f"Random Forest depth=None, score >= {FROZEN_THRESHOLD}")
+    print_validation_row("Frozen threshold 0.23", labels, frozen_predictions, frozen.scores)
 
 
 if __name__ == "__main__":

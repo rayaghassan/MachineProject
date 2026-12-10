@@ -1,0 +1,8 @@
+feature,minimum,maximum,iqr_outlier_count,training_rows
+Call  Failure,0,35,32,2514
+Subscription  Length,3,47,218,2514
+Charge  Amount,0,10,296,2514
+Seconds of Use,0,16980,165,2514
+Frequency of use,0,254,99,2514
+Frequency of SMS,0,522,313,2514
+Distinct Called Numbers,0,97,57,2514

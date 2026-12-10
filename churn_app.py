@@ -1,9 +1,9 @@
 """Score one new telecom customer with the saved churn pipeline."""
 
+import pickle
 from pathlib import Path
 
 import streamlit as st
-
 
 MODEL_PATH = Path(__file__).resolve().with_name("churn_random_forest.joblib")
 
@@ -26,7 +26,7 @@ def render_customer_form():
             tenure = st.number_input("Subscription length (months)", min_value=0, step=1, value=None)
             charge_band = st.number_input(
                 "Charge band (code)", min_value=0, max_value=10, step=1, value=None,
-                help="Enter the recorded band code, with 0 the lowest. Code 10 appears in the data.",
+                help="Enter the recorded band code, with 0 the lowest. Code 10 occurs in training; its meaning is undocumented.",
             )
             complaint = st.selectbox(
                 "Complaint recorded", [0, 1], index=None,
@@ -70,16 +70,36 @@ def main():
     """)
     st.title("Customer churn")
     st.write("Enter one customer's information as of the end of month 9 to assess outreach priority.")
-    st.caption("Changes in customer usage patterns can affect predictions.")
+    st.info(
+        "Intended for telecom retention staff as a preliminary outreach aid. "
+        "This research prototype uses one Iranian telecom dataset; usage shifts, "
+        "uncalibrated model scores, and uncertain source-field timing limit real-world conclusions."
+    )
 
-    # Send the toolbar CSS before importing model dependencies or loading the artifact.
+    # Send the existing toolbar styling before importing the model dependencies.
     import joblib
+    from churn_prediction import predict_customer, validate_model_artifact
 
     try:
         artifact = joblib.load(MODEL_PATH)
     except FileNotFoundError:
-        st.error("The saved churn model is missing. Regenerate it from the project root in PowerShell.")
-        st.code("py -3.12 evaluate_model.py", language="powershell")
+        st.error("The saved churn model is missing. Restore churn_random_forest.joblib from the project repository.")
+        return
+    except (
+        AttributeError, EOFError, ImportError, KeyError, OSError, pickle.UnpicklingError,
+        TypeError, ValueError,
+    ) as error:
+        st.error(
+            "The saved model could not be loaded. Use the Python and package versions "
+            "listed in the README and the original project artifact."
+        )
+        st.caption(f"Load error: {error}")
+        return
+
+    try:
+        validate_model_artifact(artifact)
+    except (AttributeError, KeyError, TypeError, ValueError) as error:
+        st.error(f"The saved model is incompatible with this application: {error}")
         return
 
     submitted, customer = render_customer_form()
@@ -89,19 +109,21 @@ def main():
         st.warning("Fill in all ten inputs. Enter 0 where the recorded count is zero.")
         return
 
-    import pandas as pd
+    try:
+        score, outreach = predict_customer(artifact, customer)
+    except (AttributeError, IndexError, TypeError, ValueError) as error:
+        st.error(f"Could not score this input with the saved model: {error}")
+        return
 
-    pipeline = artifact["pipeline"]
-    features = pd.DataFrame([customer], columns=artifact["feature_columns"])
-    churn_column = list(pipeline.classes_).index(artifact["positive_label"])
-    score = float(pipeline.predict_proba(features)[0, churn_column])
-    threshold = artifact["threshold"]
-    if score >= threshold:
+    if outreach:
         st.warning("Flag for outreach")
     else:
         st.success("No outreach flag")
     st.metric("Class-1 model score (uncalibrated)", f"{score:.3f}")
-    st.caption(f"Saved outreach threshold: {threshold:g} · flags scores at or above this value.")
+    st.caption(
+        f"Saved outreach threshold: {artifact['threshold']:g} · "
+        "flags scores at or above this value; the score is not a guaranteed probability."
+    )
 
 
 if __name__ == "__main__":

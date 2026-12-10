@@ -290,3 +290,168 @@ Clean confusion matrix with actual labels as rows and predicted labels as column
 ### Saved model
 
 `churn_random_forest.joblib` contains the fitted `pipeline`, inclusive `threshold` (0.23), `feature_columns` in expected order, `positive_label` (1), and `score_method` (`predict_proba`). The future app can pass raw inputs to the saved pipeline using the exact feature headers. The run used Python 3.12.16 with the pinned requirements. All four evaluations completed.
+
+## Phase 6–11 · Reproducibility rerun, evaluation, plots, app tests, and report preparation
+
+### Environment and reproducibility check
+
+The saved split was checked without regenerating or changing it. The normalized CSV fingerprint is `72a4a660cba4166bab4f0c24e930d5453d1917e208c9ce2ed16b841347350dd3`, matching the value in `data/split_indices.json`. The CSV contains 3,150 rows; the split has 2,514 training rows and 636 holdout rows, disjoint indices, complete row coverage, and zero shared selected-input profiles. The five current grouped folds also have zero shared input profiles across their fit/validation partitions. The training feature columns and optional feature selector remain inside the fold-local scikit-learn pipelines.
+
+`verify_knn.py` passed its hand examples and matched all 503 validation predictions in the first grouped fold. In that fold, 90 queries had equal-distance neighbors crossing the `k=5` cutoff; the neighbor order differed for 196 queries and the neighbor sets differed for 45, all at tied cutoffs. None changed the predicted class. The script reports those differences and does not force the libraries to select the same neighbor. The baseline audit still finds no missing values in the 14 training columns, 258 repeated selected-input rows, 17 duplicate profiles with conflicting labels, and 84.25%/15.75% stayed/churned class proportions.
+
+Only Python 3.14.7 was available in this workspace; the earlier recorded run used Python 3.12.16. Current package versions were Python 3.14.7, NumPy 2.5.1, pandas 3.0.5, SciPy 1.18.0, scikit-learn 1.9.0, joblib 1.5.3, threadpoolctl 3.6.0, and Matplotlib 3.11.1. Streamlit is declared as 1.58.0 but is not installed in this interpreter. `pip check` reported no broken installed requirements.
+
+The checked-in artifact was not overwritten. A direct load attempt under scikit-learn 1.9.0 emitted the version warning and failed because `sklearn.compose._column_transformer._RemainderColsList` is unavailable; the artifact was created with scikit-learn 1.6.1. Use the pinned Python 3.12 environment to run the Streamlit app. For the plots only, the frozen model configuration was re-fit from the saved training partition under the current runtime and used for reporting-only holdout figures; it did not alter model/threshold selection or the saved artifact.
+
+### Grouped comparison rerun
+
+The five folds contained 503/79, 499/77, 500/78, 504/80, and 508/82 validation rows/churners. These fold sizes differ from the earlier log, so the new results are retained as a separate rerun, not substituted for the original experiment. Fold means and population standard deviations are reported separately from pooled out-of-fold (OOF) metrics.
+
+| Model | Fold-mean precision | Fold-mean recall | Fold-mean F1 | Fold-mean ROC-AUC |
+| --- | ---: | ---: | ---: | ---: |
+| Dummy (most frequent) | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.000 ± 0.000 | 0.500 ± 0.000 |
+| KNN | 0.824 ± 0.024 | 0.786 ± 0.070 | 0.802 ± 0.041 | 0.957 ± 0.012 |
+| Logistic Regression | 0.837 ± 0.065 | 0.421 ± 0.064 | 0.556 ± 0.055 | 0.927 ± 0.008 |
+| Decision Tree | 0.771 ± 0.016 | 0.737 ± 0.033 | 0.753 ± 0.019 | 0.873 ± 0.015 |
+| Random Forest | 0.881 ± 0.029 | 0.752 ± 0.027 | 0.811 ± 0.015 | 0.978 ± 0.006 |
+| SVM | 0.937 ± 0.034 | 0.452 ± 0.055 | 0.606 ± 0.046 | 0.949 ± 0.011 |
+
+| Model | Pooled OOF precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dummy (most frequent) | 0.000 | 0.000 | 0.000 | 0.500 | 2118 | 0 | 396 | 0 |
+| KNN | 0.823 | 0.785 | 0.804 | 0.956 | 2051 | 67 | 85 | 311 |
+| Logistic Regression | 0.827 | 0.422 | 0.559 | 0.927 | 2083 | 35 | 229 | 167 |
+| Decision Tree | 0.770 | 0.737 | 0.754 | 0.873 | 2031 | 87 | 104 | 292 |
+| Random Forest | 0.879 | 0.753 | 0.811 | 0.978 | 2077 | 41 | 98 | 298 |
+| SVM | 0.932 | 0.452 | 0.609 | 0.947 | 2105 | 13 | 217 | 179 |
+
+The SVM ROC-AUC uses its continuous `decision_function` score. Results are exported to `results/model_comparison.csv`, `results/fold_metrics.csv`, and `results/oof_predictions.csv`. The first execution of the new evaluator failed because Python lists do not support NumPy-array index assignment; the OOF buffers were changed to NumPy arrays and the full comparison then passed.
+
+### Tuning and threshold rerun
+
+The current-runtime tuning grid still shows scaling matters: KNN `k=5` fold-mean F1/AUC was 0.804/0.957 scaled and 0.417/0.788 unscaled. All ten features beat the selected six on fold-mean F1, 0.804 versus 0.737. KNN `k=1` has a large fit/validation F1 gap (0.955/0.802), while Random Forest depth 3 has low scores in both (0.531/0.527); these support overfitting and underfitting examples respectively. Unlimited-depth forest validation F1 was 0.811, with fit F1 0.964.
+
+The new grouped-CV cost search preferred Random Forest depth 12 at threshold 0.246512 (OOF cost 248); for unlimited depth it preferred 0.22 (cost 257). Neither replaces the previously frozen unlimited-depth model and threshold 0.23. Rechecking that frozen threshold on this rerun's OOF rows gives TN=1998, FP=120, FN=28, TP=368, precision 0.754, recall 0.929, F1 0.833, ROC-AUC 0.978, and cost 260. At the default 0.5 decision, the same forest had FP=41 and FN=98 (cost 531). The lower threshold adds 79 false flags and catches 70 additional churners in these OOF results. These costs depend on the assumed 1:5 error ratio and the OOF results are part of the selection process.
+
+### Figures and reporting-only holdout results
+
+`generate_plots.py` completed and wrote computed figures under `results/figures/`; training features, fold metrics, OOF predictions, tuning candidates, and the frozen model configuration are its sources. It also wrote the feature-outlier, threshold-cost, and robustness CSV tables. It creates separate grouped-validation and holdout-reporting plots.
+
+The reporting-only holdout reproduction under the newer runtime returned the same metrics as the earlier frozen-model log: clean holdout precision 0.808, recall 0.980, F1 0.886, ROC-AUC 0.992, TN=514, FP=23, FN=2, TP=97. Missing-input, numeric-noise, and reduced-voice scenarios returned F1 0.815, 0.836, and 0.584 respectively. Reduced voice use remains the largest degradation, with 117 false positives. These are not new independent test results and were not used for choosing a model or threshold.
+
+### Application checks and deliverables
+
+Five `unittest` cases pass for feature order, the inclusive threshold, below-threshold behavior, missing/extra/invalid input rejection, and artifact feature-order mismatch. The prediction helper reports scores as uncalibrated. A full Streamlit launch was not possible in the current interpreter because Streamlit is absent and the saved artifact is incompatible with its scikit-learn version; use the pinned Python 3.12 / scikit-learn 1.6.1 environment for that check.
+
+Added `README.md`, `.gitignore`, `contribution_statement_template.md`, `report_outline.md`, and `generate_plots.py`; the actual results tables and figures are linked from the outline. The contribution template deliberately leaves individual ownership details for the contributors to confirm. Earlier trials and failed setup records above remain unchanged.
+
+### Remaining limitations
+
+- Verify the Streamlit app end-to-end in the pinned Python 3.12 environment.
+- Confirm ambiguous feature timing with the dataset source/operational owner before deployment.
+- The cost ratio, target population, intervention value, calibration, fairness, and real distribution drift remain unvalidated.
+- Complete the contribution statement with confirmed names and course-policy-compliant AI disclosure.
+
+## Final verification · Python 3.12 pinned environment · 2026-12-10
+
+### Environment and frozen files
+
+After confirming no Python 3.12 runtime was installed, the user approved installing Python 3.12.10 x64 and creating an isolated environment. VS Code/Pylance now selects `.venv312\Scripts\python.exe` (Python 3.12.10); the earlier `.venv` (Python 3.14.11) was left untouched. All eight direct packages in `requirements.txt` match their pins exactly: pandas 3.0.1, NumPy 2.2.6, SciPy 1.15.3, joblib 1.5.1, threadpoolctl 3.6.0, scikit-learn 1.6.1, Streamlit 1.58.0, and Matplotlib 3.11.1. `pip check` found no broken requirements, and Pylance found no unresolved imports or workspace diagnostics.
+
+The original `churn_random_forest.joblib` loaded successfully in this environment. It contains the original `RandomForestClassifier(random_state=42)` pipeline and threshold 0.23; prediction helper validation confirmed the ten expected columns and order. The holdout indices and dataset were not changed. The new `.venv312/` is ignored by Git.
+
+### Reproduced experiments
+
+Commands run in `.venv312`:
+
+```powershell
+& '.venv312\Scripts\python.exe' -m unittest discover -s tests -v
+& '.venv312\Scripts\python.exe' verify_knn.py
+& '.venv312\Scripts\python.exe' compare_models.py
+& '.venv312\Scripts\python.exe' model_selection.py
+& '.venv312\Scripts\python.exe' generate_plots.py
+```
+
+All five unit tests passed. The scratch KNN matched scikit-learn on all 512 grouped validation examples. 83 query points had equal-distance neighbors crossing the k=5 cutoff; 37 of those had different neighbor sets, but none changed the predicted class. The script documents the tie behavior without manufacturing identical neighbor choices.
+
+The pinned grouped validation fold sizes/churn counts are (512,70), (502,80), (496,85), (501,91), and (503,70). With the comparison run limited to one native thread, its fold-averaged precision, recall, F1, and ROC-AUC reproduce the revised grouped-CV comparison already recorded under Trial 2. The new pooled OOF results are in `results/model_comparison.csv`, `results/fold_metrics.csv`, and `results/oof_predictions.csv`. For the selected Random Forest at the default 0.5 decision, pooled OOF metrics are precision 0.858, recall 0.745, F1 0.797, ROC-AUC 0.979, with TN=2069, FP=49, FN=101, TP=295.
+
+The threshold rerun preserved Random Forest depth=None and inclusive threshold 0.23 as the minimum-cost candidate: cost 226 (FP=126, FN=20), compared with cost 554 at the default 0.5 threshold. The threshold adds 77 false positives while reducing false negatives by 81 under the assumed cost ratio. Exact confusion counts are computed at each distinct inclusive score threshold. This differs slightly from the earlier KNN k=21 threshold cost (current 383 versus earlier 378, with the same reported threshold and FN); the updated routine counts FP/FN directly instead of reconstructing integer counts from rounded ROC rates.
+
+### Comparison with the Python 3.14 rerun
+
+Before regenerating final outputs, the earlier Python 3.14 rerun was copied to `results/python314_rerun/` (seven CSVs and 13 figures). Its validation fold sizes were 503/79, 499/77, 500/78, 504/80, and 508/82, rather than the pinned fold assignment above. The rerun used Python 3.14.7, pandas 3.0.5, NumPy 2.5.1, and scikit-learn 1.9.0. The Python/pandas/scikit-learn stack changed the grouped-CV assignments and predictions; the size and churn-count changes show why its model metrics and exploratory winner differed. It selected Random Forest depth=12 at about 0.2465 (cost 248), while the pinned run selects the frozen unlimited-depth forest at 0.23 (cost 226). The pinned run is the final reproducibility result; the archived output and prior log entries are retained as history, not silently replaced.
+
+### Results and application verification
+
+`generate_plots.py` completed under the pinned environment. It writes seven computed CSV tables and 13 non-empty PNG figures. CSV row counts were: model comparison 6, fold metrics 30, pooled OOF predictions 15,084 (6 × 2,514), tuning experiments 11, holdout scenarios 4, and feature-outlier summary 7; all contain zero missing table cells. Each figure was opened and its dimensions verified. Holdout plots use the original loaded artifact with the fixed threshold and are reporting-only; no holdout score was used to tune or select a model. The saved artifact, split JSON, and source CSV hashes remained unchanged.
+
+The Streamlit server started with the pinned environment and returned HTTP 200 from `/_stcore/health`. The integrated browser loaded the actual form. Submitting the representative valid profile returned class-1 score 0.380 and “Flag for outreach”; clearing a required field and resubmitting showed the missing-input warning and removed the previous score. A negative numeric input was also rejected by the prediction helper. Streamlit `AppTest` independently ran the app script for both empty and valid forms with no app exceptions. The separate Playwright debug helper could not launch because its Chromium executable was not installed; no browser download was requested, and the integrated browser was used instead.
+
+`evaluate_model.py` was deliberately not run because it rewrites the saved model artifact. The original model and threshold were tested directly and left unchanged.
+
+### Submission gaps at the time of the earlier verification
+
+- The repository contains a report outline and verified evidence, but not the complete instructor-required 6–10-page technical report.
+- Fill in the contribution names and confirm Phase 1–5 ownership with the teammate; Git history alone does not establish personal authorship.
+- The AI-assistance disclosure now names GitHub Copilot/Copilot SDK in VS Code and summarizes assistance; review it against the course's exact disclosure format and add any other tools used.
+- Clarify source-field timing (especially tenure and `Charge Amount` code 10), operational costs, outreach capacity, and deployment population before making real-world claims.
+
+## Submission review · 2026-12-10 · Python 3.12.10
+
+The saved split covered all 3,150 rows once, with no identical ten-feature profile crossing either the partition boundary or any of the five fit/validation boundaries. Fold sizes and positive counts were (512,70), (502,80), (496,85), (501,91) and (503,70). The normalized source SHA-256 is 72a4a660cba4166bab4f0c24e930d5453d1917e208c9ce2ed16b841347350dd3. The eight installed versions matched requirements.txt and pip check passed.
+
+**Threshold accounting.** Recomputed all 231 inclusive forest boundaries from the stored OOF scores. The default forest rule uses score > 0.50: TN=2069, FP=49, FN=101, TP=295, cost 554. At score ≥ 0.50 the counts are 2069,49,99,297 and cost 544. Two churners scored exactly 0.50. At score ≥ 0.23 the counts are 1992,126,20,376 and cost 226. The drop from the default decision is 328 illustrative units.
+
+**Investigation of k=21.** Refit the scaled k=21 candidate on the saved training folds, with the experiment's single-thread limit. At the exact threshold 5/21, direct predictions gave TN=1880, FP=238, FN=29 and TP=367. Current cost is 238 + 5 × 29 = 383. Reconstructing counts from the historical roc_curve routine with drop_intermediate=False and rounding the rates on these same scores also yielded FP=238 and FN=29. This rules out ROC rounding alone on the current predictions. The earlier Phase 4 row of 378 with 29 misses implies 233 false positives. The older per-row k=21 scores are unavailable. The five-count difference is unresolved. Both records are retained.
+
+**Reconciliation.** Checked every saved fold and pooled comparison metric against the 15,084 OOF predictions, row labels and validation assignments. Verified the seven IQR summaries and all four frozen-model robustness rows. The current tables contain 6 models, 30 model-folds, 15,084 predictions, 11 settings, 231 forest thresholds, 7 numerical fields and 4 holdout scenarios. The earlier Python 3.14 archive remains separate. Its re-fit holdout figures have historical status.
+
+**Implementation and demonstration.** The evaluation command now loads the original model for reporting. Optional reproduction requires a new output filename. The CLI and plots share holdout scoring. Restored the SVM panel labels and improved count contrast on confusion matrices. The NumPy checker now reuses the shared fold generator and treats near-equal distances consistently when counting ties. Verification gave 512/512 matching class predictions, 82 near-equal boundary ties and 23 differing neighbor sets in this run. Neighbor order may depend on the runtime. The two confirmed app scores were 0.380 (flag) and 0.020 (no flag). A subsequent incomplete form cleared the score. The live Streamlit server returned HTTP 200 with body “ok”.
+
+**Submission outputs.** Added the technical report in Markdown, Word and eight-page PDF, verified form examples, practical defense guide, requirements checklist and individual contribution statement. Six tests passed, including a real Streamlit form test. The team still needs to fill the student details and confirm personal contributions and any additional AI use. The report describes documented limitations in source timing, charge code 10, calibration, relative costs, capacity and generalizability.
+
+## Final verification of the k=21 discrepancy
+
+Using only the saved training rows, the pinned environment refitted the scaled k=21 candidate independently in each shared fold. The table counts predictions at the inclusive threshold 5/21. Every row at that boundary has exactly five churn votes among its 21 neighbors.
+
+| Validation fold | TN | FP | FN | TP | Stayers exactly at cutoff | Churners exactly at cutoff |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 380 | 62 | 7 | 63 | 5 | 4 |
+| 2 | 374 | 48 | 6 | 74 | 6 | 3 |
+| 3 | 371 | 40 | 7 | 78 | 6 | 4 |
+| 4 | 370 | 40 | 5 | 86 | 4 | 3 |
+| 5 | 385 | 48 | 4 | 66 | 17 | 3 |
+| **Pooled** | **1880** | **238** | **29** | **367** | **38** | **17** |
+
+The inclusive cost is 238 + 5 × 29 = **383**. The original implementation at commit `a9ee7f3` used `roc_curve(drop_intermediate=False)` with rounded rates. Applying that method to the same scores gives FP=238 and FN=29. Replacing the inclusive decision with a strict one drops 38 stayers and 17 churners from the queue, giving TN=1918, FP=200, FN=46, TP=350 and cost **430**. The historical record of cost **378** and FN=29 implies FP=233, TN=1885 and TP=367 using 2,118 stayers and 396 churners. Those historical counts are inferred. The missing historical per-row scores prevent identifying the affected records or establishing a cause. The current comparison OOF file stores the k=5 KNN. The k=21 aggregate appears in tuning_experiments.csv.
+
+To reproduce the counts in memory, run the setup under “Five practical exercises” in defense_notes.md, then:
+
+```python
+scores = compare(candidates["KNN k=21, scaled"]).scores
+for _, valid in folds:
+    print(confusion_matrix(y[valid], scores[valid] >= 5/21, labels=[0, 1]))
+```
+
+## Submission verification
+
+All nine tests passed in .venv312, including five original inference unit tests, the real Streamlit form test, two frozen-evaluation regression tests and a KNN tie regression. The NumPy checker returned 512/512 matching grouped-fold decisions. Both live-form test profiles returned the recorded scores (0.380 and 0.020). Recalculation from the baseline-comparison OOF CSV matched the 30 fold records, six pooled summaries and all 231 forest threshold rows. Reporting reproduced all four rows in holdout_robustness_metrics.csv.
+
+Microsoft Word repaginated the DOCX to eight pages with five tables and three figures. The PDF rendered from the same Markdown was independently read back as eight pages, each containing text. Its figures appear on pages 4, 5 and 6. The final page includes the contribution and AI disclosure.
+
+| Protected file | SHA-256 of file bytes before and after verification |
+| --- | --- |
+| churn_random_forest.joblib | `96e672eaa978e6949b4975d55ee31d23712a891e9d8f72c45e59044be148745a` |
+| data/Customer Churn.csv | `90d5fb6bd1630cd4de4b4d28fcf8b4cb92a8f6ab7484605b0799d47386f7dbe1` |
+| data/split_indices.json | `bfe26208e75efb77a264f71ad0fd631285c70aa39f8a482e0963cad9d7ad34ad` |
+
+The CSV hash above covers the physical file including its local line endings. The split JSON stores the separate normalized fingerprint used by the loader.
+
+**Protected files.** Raw SHA-256 hashes on this Windows checkout (the CSV fingerprint above normalizes line endings):
+
+| File | SHA-256 |
+| --- | --- |
+| data/Customer Churn.csv | 90d5fb6bd1630cd4de4b4d28fcf8b4cb92a8f6ab7484605b0799d47386f7dbe1 |
+| data/split_indices.json | bfe26208e75efb77a264f71ad0fd631285c70aa39f8a482e0963cad9d7ad34ad |
+| churn_random_forest.joblib | 96e672eaa978e6949b4975d55ee31d23712a891e9d8f72c45e59044be148745a |

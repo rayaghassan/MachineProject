@@ -1,15 +1,18 @@
-"""Evaluate the frozen churn pipeline and save it for the app."""
+"""Report holdout performance from the saved churn pipeline."""
+
+import argparse
+from pathlib import Path
 
 import joblib
 import numpy as np
-from sklearn.metrics import confusion_matrix
+import pandas as pd
 
-from compare_models import load_saved_partitions
-from model_selection import candidate_pipelines, print_validation_row
+from churn_prediction import FROZEN_THRESHOLD, validate_model_artifact
+from compare_models import binary_metrics, load_saved_partitions, load_training_rows
+from model_selection import candidate_pipelines
 from split_dataset import FEATURES, NUMERIC, PROJECT_DIR, SEED, TARGET
 
 MODEL_NAME = "Random Forest depth=None"
-THRESHOLD = 0.23
 ARTIFACT_PATH = PROJECT_DIR / "churn_random_forest.joblib"
 VOICE_INPUTS = ["Seconds of Use", "Frequency of use", "Distinct Called Numbers"]
 
@@ -45,46 +48,66 @@ def reduce_voice_usage(features):
     return shifted
 
 
-def main():
+def holdout_results():
+    """Score the four reporting scenarios with the original fitted artifact."""
     train, holdout = load_saved_partitions("train_indices", "test_indices")
-    training_features = train[FEATURES]
-    holdout_features = holdout[FEATURES]
-    labels = holdout[TARGET]
-    pipeline = candidate_pipelines()[MODEL_NAME].fit(training_features, train[TARGET])
-    churn_column = list(pipeline.classes_).index(1)
-
+    training_features, features = train[FEATURES], holdout[FEATURES]
+    artifact = joblib.load(ARTIFACT_PATH)
+    validate_model_artifact(artifact)
+    pipeline = artifact["pipeline"]
+    column = list(pipeline.classes_).index(artifact["positive_label"])
     scenarios = {
-        "Clean holdout": holdout_features,
-        "Missing inputs": mask_input_values(holdout_features),
-        "Numeric noise": add_numeric_noise(holdout_features, training_features),
-        "Reduced voice usage": reduce_voice_usage(holdout_features),
+        "Clean holdout": features,
+        "10% missing cells": mask_input_values(features),
+        "Numeric noise": add_numeric_noise(features, training_features),
+        "Reduced voice use": reduce_voice_usage(features),
     }
-    print(f"Training rows: {len(train)} | Holdout rows: {len(holdout)} | Threshold: {THRESHOLD}")
-    print(f"Masked cells: {scenarios['Missing inputs'].isna().sum().sum()} / {holdout_features.size}")
-    print("| Scenario | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP | Cost |")
-    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for name, features in scenarios.items():
-        scores = pipeline.predict_proba(features)[:, churn_column]
-        predictions = scores >= THRESHOLD
-        print_validation_row(name, labels, predictions, scores)
-        if name == "Clean holdout":
-            clean_matrix = confusion_matrix(labels, predictions, labels=[0, 1])
+    rows = []
+    for name, inputs in scenarios.items():
+        scores = pipeline.predict_proba(inputs)[:, column]
+        metrics = binary_metrics(holdout[TARGET], scores >= artifact["threshold"], scores)
+        rows.append({"scenario": name, **metrics})
+    return pd.DataFrame(rows)
 
-    (tn, fp), (fn, tp) = clean_matrix
-    print("\n| Actual / Predicted | Stayed (0) | Churned (1) |")
-    print("| --- | ---: | ---: |")
-    print(f"| Stayed (0) | {tn} | {fp} |")
-    print(f"| Churned (1) | {fn} | {tp} |")
 
+def fit_copy(path):
+    """Fit the recorded configuration on training rows and create a separate artifact."""
+    if path.resolve() == ARTIFACT_PATH.resolve() or path.exists():
+        raise FileExistsError("--fit-copy requires a new path distinct from the frozen artifact.")
+    train = load_training_rows()
+    pipeline = candidate_pipelines()[MODEL_NAME].fit(train[FEATURES], train[TARGET])
     artifact = {
         "pipeline": pipeline,
-        "threshold": THRESHOLD,
+        "threshold": FROZEN_THRESHOLD,
         "feature_columns": FEATURES,
         "positive_label": 1,
         "score_method": "predict_proba",
     }
-    joblib.dump(artifact, ARTIFACT_PATH, compress=3)
-    print(f"\nSaved {ARTIFACT_PATH.name}")
+    # Exclusive creation also protects against another process creating the file during fit.
+    output = path.open("xb")
+    try:
+        with output:
+            joblib.dump(artifact, output, compress=3)
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fit-copy", type=Path, metavar="NEW_FILE",
+                        help="Fit a separate training-only copy in a new file and exit.")
+    args = parser.parse_args(argv)
+    if args.fit_copy is not None:
+        try:
+            fit_copy(args.fit_copy)
+        except OSError as error:
+            parser.error(str(error))
+        print(f"Saved reproduction copy to {args.fit_copy}")
+        return
+
+    metrics = holdout_results()
+    print(metrics.assign(cost=metrics.fp + 5 * metrics.fn).to_string(index=False))
 
 
 if __name__ == "__main__":
