@@ -260,10 +260,11 @@ def main():
         print(f"| {row['model']} | {' | '.join(cells)} |")
 
     print("\nPooled out-of-fold metrics and confusion counts")
-    print("| Model | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP |")
-    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+    print("| Model | Accuracy | Precision | Recall | F1 | ROC-AUC | TN | FP | FN | TP |")
+    print("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     for _, row in metrics.iterrows():
-        cells = [f"{row[f'oof_{metric}']:.3f}" for metric in ("precision", "recall", "f1", "roc_auc")]
+        accuracy = (row['oof_tn'] + row['oof_tp']) / sum(row[f'oof_{key}'] for key in ('tn', 'fp', 'fn', 'tp'))
+        cells = [f"{accuracy:.3f}"] + [f"{row[f'oof_{metric}']:.3f}" for metric in ("precision", "recall", "f1", "roc_auc")]
         counts = [str(int(row[f"oof_{key}"])) for key in ("tn", "fp", "fn", "tp")]
         print(f"| {row['model']} | {' | '.join(cells + counts)} |")
     print("Saved computed results under results/.")

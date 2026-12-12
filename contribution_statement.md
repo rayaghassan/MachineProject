@@ -15,12 +15,16 @@ The merge history includes 76573d2, 98a13d2 and 7c4e034. Reproduce the attributi
 
 ## Student review
 
-The requester reports independently reviewing the repository and confirming the original five unit tests and NumPy KNN verification. That review is self-reported. The request does not identify the reviewer by name. The available record supports no further assignment of individual responsibilities or percentages.
+The available record does not establish which student personally completed or reviewed each task. Students must provide their names, official IDs, and an accurate description of their own work and reviews. Add contribution percentages only if the instructor requires them and the team can substantiate them.
 
 ## AI-assisted work retained in the project
 
 The earlier project disclosure attributes pooled out-of-fold evaluation, tie diagnostics, inference validation, initial tests, plots and documentation to **GitHub Copilot / Copilot SDK in VS Code**. These changes were already present in the working tree at the start of the submission review.
 
 **OpenAI ChatGPT and Codex.** ChatGPT assistance in this review was provided through Codex. The repository's earlier review credits Codex with report drafting, plot changes, verification and document exports. During this pass Codex separated frozen scoring from optional fitting, tightened the NumPy verification, added regression coverage, reran the k=21 experiment and app examples, and edited the submission documents. The project contains AI-generated code and prose. Any earlier use of ChatGPT outside these sessions remains unconfirmed.
+
+In the subsequent submission review, Codex checked the existing tests and model results, repaired headless plot generation, added accuracy to the command-line summaries, and corrected the application instructions and checklist. Students must confirm the complete disclosure against their course policy.
+
+In the final report review, Codex compared the saved results with the report tables, inspected rendered PDF pages, added the CRISP-DM phase map, and updated the supporting documentation.
 
 Students should record their own review only after performing it. Personal attribution, official identifiers and any instructor-specific declaration remain pending.

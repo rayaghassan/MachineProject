@@ -1,5 +1,9 @@
 """Recompute grouped-CV experiments and create report-ready figures."""
 
+import matplotlib
+
+# This script writes image files and must also work on machines without Tcl/Tk.
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd

@@ -15,6 +15,8 @@ The prediction target is whether a customer will have left by the end of month 1
 
 The two errors have different consequences. An unnecessary call uses staff time and may inconvenience a customer. Missing someone who leaves loses an opportunity to intervene. The study therefore evaluates ranking, the errors at a specific decision boundary, and sensitivity to changes in input data. The cost units are illustrative. Neither retention revenue nor actual intervention costs appear in the dataset.
 
+CRISP-DM guides this project: business understanding (Section 1), data understanding (Section 2), data preparation (Section 3), modeling (Sections 4 and 5), evaluation (Sections 6-8), and deployment of a prototype (Section 9).
+
 <!-- pagebreak -->
 
 ## 2. Dataset and data understanding

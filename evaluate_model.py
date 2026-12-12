@@ -107,7 +107,11 @@ def main(argv=None):
         return
 
     metrics = holdout_results()
-    print(metrics.assign(cost=metrics.fp + 5 * metrics.fn).to_string(index=False))
+    total = metrics.tn + metrics.fp + metrics.fn + metrics.tp
+    print(metrics.assign(
+        accuracy=(metrics.tn + metrics.tp) / total,
+        cost=metrics.fp + 5 * metrics.fn,
+    ).to_string(index=False))
 
 
 if __name__ == "__main__":

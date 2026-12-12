@@ -1,16 +1,17 @@
 # Phase 2 experiment log
 
+**Historical record:** The dated trials and their instructions below describe work at the time they were written. Later sections supersede earlier results and setup advice. The saved holdout has since been evaluated and is not an untouched final test. For current commands, use [README.md](README.md); do not regenerate the saved split merely to reproduce the reported analysis.
+
 ## Run instructions
 
 From the project root in PowerShell, use Python 3.12:
 
 ```powershell
 py -3.12 -m pip install -r requirements.txt
-py -3.12 split_dataset.py
 py -3.12 compare_models.py
 ```
 
-The split script regenerates `data/split_indices.json` for the source CSV. If the saved split is already present, run only the comparison script after installing dependencies. It checks the CSV SHA-256 against the saved fingerprint and uses only the saved training indices for the audit and cross-validation. Reserve the grouped holdout for final evaluation.
+The split script regenerates `data/split_indices.json` for the source CSV. If the saved split is already present, run only the comparison script after installing dependencies. It checks the CSV SHA-256 against the saved fingerprint and uses only the saved training indices for the audit and cross-validation. The later holdout evaluation is recorded below; the holdout is no longer untouched.
 
 ## Trial 1 training audit · Superseded
 

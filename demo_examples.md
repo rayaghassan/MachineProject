@@ -1,6 +1,6 @@
 # Two live outreach decisions
 
-Run the Streamlit application from the project root, enter a column below and press **Score customer**. Both columns were submitted to the real form with the original saved pipeline in Python 3.12.10. A is the representative input from the inference tests. B is training-partition position 0 (zero-based). These examples demonstrate the interface and carry no claim of independent predictive accuracy.
+Run the Streamlit application from the project root, enter a column below and press **Analyze Customer**. Both columns were submitted to the real form with the original saved pipeline in Python 3.12.10. A is the representative input from the inference tests. B is training-partition position 0 (zero-based). These examples demonstrate the interface and carry no claim of independent predictive accuracy.
 
 | Form input | A · Flagged | B · No flag |
 | --- | ---: | ---: |

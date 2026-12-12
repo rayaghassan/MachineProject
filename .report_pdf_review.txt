@@ -1,0 +1,8 @@
+﻿FINAL REPORT REVIEW NOTES
+
+PDF visual inspection: all eight pages rendered and inspected. Page 1 contains the title, abstract, business objective and CRISP-DM map; page 2 contains the data description and Table 1; page 3 covers preparation and models; page 4 contains Table 2 and Figure 1; page 5 contains Table 3 and Figure 2; page 6 contains Table 4 and Figure 3; page 7 contains Table 5 and deployment limitations; page 8 contains the conclusion, references and attribution. The tables are visually aligned; their unusual reading order in plain text extraction is not a visual alignment error. The PDF remains eight pages after the added paragraph.
+
+Evidence: Table 2's eight candidates, Table 3's six classifiers and Table 5's four scenarios matched the saved result CSVs at displayed precision. Table 4's three threshold rows were recomputed from saved out-of-fold predictions. The three Word image files match the corresponding saved result figures byte for byte. The Word file contains five tables, three images and seven explicit page breaks. Its substantive body paragraphs were compared with PDF-extracted text; the PDF extractor loses one f in the 5d6fffa commit identifier, but the rendered PDF was magnified and visually confirmed to show 5d6fffa. Both contain the same added CRISP-DM paragraph.
+
+Limitations: The native Word viewer and Word COM service were unavailable, so the edited Word document could not be rendered or visually inspected. Its final pagination and layout are unverified. Text and table reconciliation does not independently prove every historical claim or establish that holdout results are an untouched test. No official instructor brief was found; the course requirements and page limit cannot be independently checked.
+

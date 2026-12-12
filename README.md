@@ -12,6 +12,8 @@ The saved split groups identical ten-feature profiles so they cannot cross the t
 
 The final recorded configuration is a 100-tree, unlimited-depth Random Forest with `random_state=42`. Its class-1 `predict_proba` score is compared inclusively against **0.23**. The assumed error costs are 1 for an unnecessary outreach (false positive) and 5 for a missed churner (false negative). These are illustrative weights, not measured business costs. The score is **uncalibrated** and should not be read as a guaranteed real-world probability.
 
+The report follows CRISP-DM: business understanding (section 1), data understanding (section 2), data preparation (section 3), modeling (sections 4–5), evaluation (sections 6–8), and deployment and limitations (section 9). The stages are iterative; the interface is a prototype, not evidence of an operational deployment.
+
 ## Files
 
 | Path | Purpose |
@@ -42,7 +44,7 @@ py -3.12 -m venv .venv312
 .\.venv312\Scripts\python.exe -m pip install -r requirements.txt
 ~~~
 
-Launch the app using the environment that contains the dependencies. Enter either profile in demo_examples.md and press **Score customer**.
+Launch the app using the environment that contains the dependencies. Enter either profile in demo_examples.md and press **Analyze Customer**.
 
 ~~~powershell
 & '.venv312\Scripts\python.exe' -m streamlit run churn_app.py
@@ -57,7 +59,7 @@ Check the environment, tests, NumPy KNN and previously evaluated holdout from th
 .\.venv312\Scripts\python.exe evaluate_model.py
 ~~~
 
-The evaluation command loads the original artifact and reports four holdout scenarios at its saved threshold. To fit the recorded configuration on the training partition alone, use a new filename. An existing destination is refused.
+The evaluation command loads the original artifact and reports four holdout scenarios at its saved threshold, including accuracy alongside precision, recall, F1 and AUC. The comparison command reports pooled validation accuracy as well. To fit the recorded configuration on the training partition alone, use a new filename. An existing destination is refused.
 
 ```powershell
 & '.venv312\Scripts\python.exe' evaluate_model.py --fit-copy churn_reproduction.joblib
@@ -77,6 +79,8 @@ Use the supplied CSV, split JSON and fitted joblib. Running split_dataset.py rew
 - [Requirements and supporting evidence](requirements_checklist.md)
 - [Verified app examples](demo_examples.md) · [Individual practical defense](defense_notes.md)
 - [Contribution statement and AI disclosure](contribution_statement.md) — complete the student details and confirm attribution before handing in.
+
+Before submitting, visually check the final Word document: this review inspected all PDF pages but could not render the edited Word file. The instructor's original brief was unavailable, so confirm its page limit and other submission rules.
 
 ## Current reporting outputs
 
