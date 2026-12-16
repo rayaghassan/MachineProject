@@ -3,6 +3,10 @@
 
 An-Najah National University · Computer Engineering · Data Mining and Machine Learning
 
+Team: Raya Barakat; Insherah Dwikat
+
+University IDs: Raya Barakat — 12217279 · Insherah Dwikat — 12217332
+
 Project attribution and AI assistance are documented on the final page.
 
 ### Abstract
@@ -172,6 +176,6 @@ The seven current CSVs in results/ come from Python 3.12.10 and scikit-learn 1.6
 
 ### Individual contributions and AI assistance
 
-The Git history lists Raya Barakat as author of commits 5d6fffa (initial split, dictionary, comparison and NumPy KNN verification), a9ee7f3 (model selection, evaluation, artifact and app) and abb9755 (cross-platform fingerprint). These records establish the scope of the commits. The students must confirm individual work, reviews, names and IDs in the contribution statement before submission.
+The confirmed team members are Raya Barakat (University ID: 12217279) and Insherah Dwikat (University ID: 12217332). The Git history lists Raya Barakat as author of commits 5d6fffa (initial split, dictionary, comparison and NumPy KNN verification), a9ee7f3 (model selection, evaluation, artifact and app) and abb9755 (cross-platform fingerprint). These records establish the scope of the commits. The students must confirm individual work and reviews in the contribution statement before submission; no individual contribution is assigned here.
 
 The project disclosure credits GitHub Copilot with evaluation, plots, tests and documentation. OpenAI ChatGPT assistance in this review was provided through Codex. Codex revised the evaluation command, checked the figures and metrics against project records, tested the two app decisions, and edited the report and defense materials. AI-generated code and prose are included. Any separate ChatGPT use and each student's personal work require student confirmation.

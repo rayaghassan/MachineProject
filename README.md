@@ -1,8 +1,21 @@
 # Customer Churn Prediction
 
+## Team
+
+- Raya Barakat — University ID: 12217279
+- Insherah Dwikat — University ID: 12217332
+
 ## Objective
 
 This semester project builds a machine-learning decision-support prototype for prioritizing telecom customer-retention outreach. It predicts the binary `Churn` outcome and flags a customer when the model score reaches the selected threshold. A flag is only an aid for a human outreach decision, not a guarantee that a customer will leave.
+
+## Official instructor specification
+
+The official specification has now confirmed: at most two students; a real binary decision-support system with an intended user and error costs; a documented dataset of at least 2,000 records and 10 meaningful inputs; missing-value, outlier, imbalance and leakage checks; a fixed stratified or justified grouped holdout; training-fold-only preprocessing and selection; comparison of at least five listed classifiers against a baseline; NumPy from-scratch KNN or Gini tree verification; a working application; five controlled experiment areas; and the listed reproducibility/report/delivery artifacts.
+
+The detailed PASS/WARNING/UNVERIFIED map is in [requirements_checklist.md](requirements_checklist.md). As of the 2026-12-16 pinned-environment verification, 12 unit/integration tests passed, NumPy KNN matched the library implementation on 512/512 grouped validation predictions, `pip check` found no broken dependencies, and the Streamlit server returned HTTP 200. The PDF report has eight pages.
+
+The 636-row holdout is fixed but is no longer an untouched test. It was preserved during model and threshold selection, then evaluated later for reporting and robustness. [evaluate_model.py](evaluate_model.py) still prohibits holdout scoring in normal reporting and only reports from the frozen artifact; [experiment_log.md](experiment_log.md) records the historical evaluation timeline and unresolved k=21 discrepancy.
 
 ## Dataset and method
 

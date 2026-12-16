@@ -1,5 +1,47 @@
 # Submission requirements and evidence
 
+**Official specification status (confirmed 2026-12-16):** The instructor specification now replaces the earlier unconfirmed brief. The matrix below was checked against source code, saved experiment outputs and pinned-environment execution.
+
+| Official requirement | Compliance | Exact evidence |
+| --- | --- | --- |
+| Maximum two students per group | PASS | `contribution_statement.md` confirms Raya Barakat (12217279) and Insherah Dwikat (12217332). Personal contributions remain student-confirmed placeholders. |
+| Real binary decision-support system with defined decision, intended user and error costs | PASS | `technical_report.md` §1 defines month-9 retention outreach and §7 uses FP + 5 × FN. [churn_prediction.py](churn_prediction.py) applies the inclusive 0.23 decision. |
+| Real dataset with at least 2,000 records and 10 meaningful inputs | PASS | `data/Customer Churn.csv` has 3,150 rows; `data_dictionary.md` documents ten retained inputs and three exclusions. |
+| Missing values, outliers, class imbalance and leakage | PASS | `compare_models.py:83-103` audits missing cells, IQR outliers and class counts; `data_dictionary.md` and `compare_models.py:34-67` address exclusions and profile leakage. |
+| Fixed stratified or justified grouped/time holdout | PASS | `split_dataset.py:30-75` and `data/split_indices.json` fix a 2,514/636 stratified grouped split with seed 42 and no shared profiles. |
+| Preprocessing and feature selection fitted only on training folds | PASS | `compare_models.py:106-129,168-205` and `model_selection.py:62-69,104-128` fit the pipeline per CV fit partition. |
+| Test set untouched until final evaluation | WARNING | The fixed holdout was preserved during model/threshold selection, but `experiment_log.md` and `technical_report.md` §8 confirm it was later evaluated for robustness/reporting and is not untouched. No evidence here assigns a later holdout use to model selection. |
+| At least five listed classifiers plus a simple baseline | PASS | `compare_models.py:131-140` implements Dummy, KNN, Logistic Regression, Decision Tree, Random Forest and RBF SVM. Execution produced six comparison rows. |
+| NumPy scratch KNN or Gini scratch decision tree, plus library verification | PASS | `knn.py:6-55` implements NumPy KNN. `verify_knn.py` matched library predictions 512/512 on grouped fold 1 and hand examples. |
+| Functional app with inputs, predictions, supported confidence and honest limitations | PASS | `churn_app.py:155-236` and `churn_prediction.py:20-95` provide inputs, class-1 score and inclusive decision. The score is explicitly uncalibrated. Pinned run returned HTTP 200; 12 tests passed. |
+| Controlled experiment: raw vs scaled distance features | PASS | `model_selection.py:73-91`; rerun F1 0.414 unscaled vs 0.793 scaled at k=5. |
+| Controlled experiment: all features vs subset/PCA | PASS | `model_selection.py:26-60,73-91`; ten vs six inputs gave validation F1 0.793 vs 0.749. |
+| Controlled experiment: hyperparameters/CV and under/overfitting | PASS | `model_selection.py:104-128,145-176`; forest depth 3 0.531/0.520 fit/validation F1 and unlimited depth 0.964/0.793 demonstrate capacity effects; k=1 gave 0.955/0.784. |
+| Controlled experiment: precision, recall, F1, ROC-AUC, confusion matrices and CV threshold cost | PASS | `compare_models.py:153-166,168-227`, `model_selection.py:131-143`, `results/fold_metrics.csv`, `results/model_comparison.csv`, and `results/threshold_cost.csv`. |
+| Controlled experiment: missingness, noise and distribution shift robustness | PASS | `evaluate_model.py:20-69` implements 10% missing, 10%-of-SD noise and reduced voice use. Execution: clean F1 0.886, missing 0.815, noise 0.836, voice shift 0.584. |
+| Original dataset/stable source link | PASS | `data/Customer Churn.csv` and UCI DOI 10.24432/C5JW3Z in `technical_report.md` and `README.md`. |
+| Data dictionary | PASS | `data_dictionary.md`. |
+| Preprocessing pipeline | PASS | `compare_models.py:106-129` and `model_selection.py:62-69`. |
+| Reproducible code, dependencies and fixed seeds | PASS | `requirements.txt`, `split_dataset.py:12-22`, seed 42, fixed split JSON and pinned Python 3.12.10 execution. |
+| Technical report 6–10 pages | PASS | `technical_report.pdf` is exactly eight pages under the pinned verification. |
+| Working application | PASS | Streamlit run returned HTTP 200 and `tests/test_streamlit_app.py` passed both demo profiles and incomplete-form behavior. |
+| Experiment log with unsuccessful trials | PASS | `experiment_log.md` documents split, runtime, setup, k=21 and earlier failed attempts. |
+| Git history | PASS | Git log contains the project commits and authorship history. |
+| Individual contribution statement | UNVERIFIED | `contribution_statement.md` contains the confirmed names and university IDs. Individual work and contribution assignments remain student-confirmed placeholders. |
+| AI assistance disclosure | PASS | `contribution_statement.md` and the final report disclose GitHub Copilot/Copilot SDK and ChatGPT/Codex. Course-policy review remains the students' responsibility. |
+
+## Pinned-environment execution evidence
+
+- `python -m pip check`: No broken requirements.
+- `python -m unittest discover -s tests -v`: 12 tests passed.
+- `python verify_knn.py`: hand and grouped comparisons passed; 512/512 grouped labels matched. 37/512 neighbor sets differed on tied cutoff distances, without changing labels in this fold.
+- `python evaluate_model.py`: reproduced clean/missing/noise/reduced-voice holdout counts and scores.
+- `python compare_models.py`: reproduced six classifiers and 15,084 OOF predictions.
+- `python model_selection.py`: reproduced the 11-candidate tuning table and threshold search.
+- `python generate_plots.py`: regenerated the computed tables and report figures.
+- Streamlit: HTTP 200 at `/_stcore/health`.
+- PDF: eight pages.
+
 This map uses the course requirements recorded in the project materials and the completion request. A separate original instructor brief was unavailable for a line-by-line audit. Current scientific results use Python 3.12.10 and scikit-learn 1.6.1. Model and threshold choices use training-partition validation.
 
 | Requirement | Implementation or experiment | Verified evidence | Status and limitation |
@@ -32,8 +74,15 @@ This map uses the course requirements recorded in the project materials and the 
 | Exact k=21 error accounting | experiment_log.md final verification, technical_report.md §7 | Fold matrices sum to TN=1880, FP=238, FN=29, TP=367 at 5/21. Historical cost and misses imply 1885, 233, 29, 367. | Reproduced cost 383. Historical row-level cause unresolved. |
 | Focused regression and integration tests | tests/test_evaluate_model.py, tests/test_verify_knn.py, tests/test_churn_prediction.py, tests/test_streamlit_app.py, verify_knn.py | All 12 tests passed in Python 3.12.10; NumPy matched scikit-learn on the hand examples and all 512 grouped validation labels. | Verified. The KNN regression rejects an incorrect vote even at a tied cutoff. |
 
-The original instructor brief has not been supplied, so the course-specific requirements and report page limit still need confirmation. The report and README map its sections to the six CRISP-DM phases. `compare_models.py` and `evaluate_model.py` display accuracy calculated from the confusion counts alongside the other metrics. Plot generation uses a non-interactive backend so it can run without Tcl/Tk.
+The official specification is now confirmed. The technical report maps the work to CRISP-DM and remains an eight-page PDF. `compare_models.py` and `evaluate_model.py` display accuracy calculated from confusion counts alongside the required metrics. Plot generation uses a non-interactive backend so it can run without Tcl/Tk.
 
-In the final report review, all eight rendered PDF pages were inspected; the apparent table misalignment in extracted text was not present in the rendered pages. Word table contents and substantive paragraphs were compared with the PDF text, and the reported model, tuning and holdout table values were checked against saved outputs. The CRISP-DM paragraph was added to all three report formats. Word could not be opened or rendered in this session, so its final visual layout and pagination remain unverified. Not every historical or contextual technical claim can be independently established from the available evidence.
+The Word document was checked structurally with `python-docx`: the team names, university IDs and AI disclosure are present. A visual Word render is not available in this environment, so final pagination and visual overflow remain a manual submission check.
 
-The final report, statement and supporting outputs are listed in README.md. No holdout experiment informed a new modeling decision during the submission review.
+Scientific and implementation findings:
+
+- **No new model change is justified by this audit.** The frozen 100-tree forest and 0.23 threshold are explicitly reporting/deployment artifacts, not newly selected by the later holdout.
+- **Holdout status is WARNING.** It is fixed and was not used for the cross-validation model/threshold choice, but it has subsequently been scored and is no longer an untouched final test.
+- **Threshold-selection optimism remains.** The 0.23 rule is chosen by reused training-partition OOF scores, so it is a validation-selected operating point rather than an unbiased holdout estimate.
+- **k=21 history remains unresolved.** Current refitting gives cost 383 and FP=238/FN=29; the older log's cost 378/233 false positives conflicts. The unresolved historical row-level scores are retained and disclosed.
+- **Robustness is limited to deterministic simulations.** Missingness, Gaussian noise and reduced voice use are not evidence of real distribution drift or intervention effect.
+- **Calibration is unverified.** The app score is a class score, not a calibrated probability.

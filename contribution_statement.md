@@ -1,7 +1,13 @@
 # Individual contributions and AI assistance
 
-**Course:** Data Mining and Machine Learning, Computer Engineering, An-Najah National University  
-The only verified contributor name available for attribution here is the Git author name Raya Barakat. Official student identification has not been supplied.
+**Course:** Data Mining and Machine Learning, Computer Engineering, An-Najah National University
+
+**Confirmed team members**
+
+- Raya Barakat — University ID: 12217279
+- Insherah Dwikat — University ID: 12217332
+
+Official student identification and individual contributions have not been supplied. Individual tasks and contribution percentages must remain unassigned until the students confirm them.
 
 ## Work evidenced by Git history
 
