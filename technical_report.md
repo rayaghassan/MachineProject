@@ -174,8 +174,10 @@ The seven current CSVs in results/ come from Python 3.12.10 and scikit-learn 1.6
 3. Scikit-learn developers. Model persistence. Version 1.6 documentation. [Persistence and version compatibility](https://scikit-learn.org/1.6/model_persistence.html)
 4. Project evidence. See experiment_log.md for trial history, results/model_comparison.csv for aggregate metrics, results/oof_predictions.csv for row-level evidence, and results/holdout_robustness_metrics.csv for frozen-artifact reporting.
 
-### Individual contributions and AI assistance
+### Individual Contributions
 
 The confirmed team members are Raya Barakat (University ID: 12217279) and Insherah Dwikat (University ID: 12217332). Raya is attributed through substantive Git commits 7206b37, 5d6fffa, a9ee7f3 and abb9755 for initial setup, data preparation and splitting, NumPy KNN and verification, model work, the initial app and fingerprint correction. Insherah is attributed through substantive commits 270f844, 8df9486, a4e3359 and f5f34f0 for evaluation enhancements, verification and visualization, app refinement, testing, reproducibility, report preparation and submission review. Across all refs, Git records 7 commits for Raya and 14 for Insherah; counts include 3 Raya merge commits and 10 Insherah automated agent-session checkpoint commits, and are not contribution percentages. Merge and checkpoint commits are excluded from personal implementation claims. The students must personally confirm review and defense understanding in the contribution statement.
 
-The project disclosure credits GitHub Copilot with evaluation, plots, tests and documentation. OpenAI ChatGPT assistance in this review was provided through Codex. Codex revised the evaluation command, checked the figures and metrics against project records, tested the two app decisions, and edited the report and defense materials. AI-generated code and prose are included. Any separate ChatGPT use and each student's personal work require student confirmation.
+### AI Assistance Disclosure
+
+AI assistance: GitHub Copilot and OpenAI ChatGPT/Codex were used to support code development, debugging, testing, visualization, and documentation. The students are responsible for the submitted implementation, experimental results, and technical decisions.
