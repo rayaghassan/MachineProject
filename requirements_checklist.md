@@ -4,7 +4,7 @@
 
 | Official requirement | Compliance | Exact evidence |
 | --- | --- | --- |
-| Maximum two students per group | PASS | `contribution_statement.md` confirms Raya Barakat (12217279) and Insherah Dwikat (12217332). Personal contributions remain student-confirmed placeholders. |
+| Maximum two students per group | PASS | `contribution_statement.md` confirms Raya Barakat (12217279) and Insherah Dwikat (12217332) and records their confirmed contribution areas. Personal defense understanding still requires student confirmation. |
 | Real binary decision-support system with defined decision, intended user and error costs | PASS | `technical_report.md` §1 defines month-9 retention outreach and §7 uses FP + 5 × FN. [churn_prediction.py](churn_prediction.py) applies the inclusive 0.23 decision. |
 | Real dataset with at least 2,000 records and 10 meaningful inputs | PASS | `data/Customer Churn.csv` has 3,150 rows; `data_dictionary.md` documents ten retained inputs and three exclusions. |
 | Missing values, outliers, class imbalance and leakage | PASS | `compare_models.py:83-103` audits missing cells, IQR outliers and class counts; `data_dictionary.md` and `compare_models.py:34-67` address exclusions and profile leakage. |
@@ -27,7 +27,7 @@
 | Working application | PASS | Streamlit run returned HTTP 200 and `tests/test_streamlit_app.py` passed both demo profiles and incomplete-form behavior. |
 | Experiment log with unsuccessful trials | PASS | `experiment_log.md` documents split, runtime, setup, k=21 and earlier failed attempts. |
 | Git history | PASS | Git log contains the project commits and authorship history. |
-| Individual contribution statement | UNVERIFIED | `contribution_statement.md` contains the confirmed names and university IDs. Individual work and contribution assignments remain student-confirmed placeholders. |
+| Individual contribution statement | PASS | `contribution_statement.md` lists confirmed names, IDs and contribution areas. Raya has 7 Git commits across refs (4 substantive, 3 merge). Insherah has 14 (4 substantive, 10 automated checkpoints), not contribution percentages. |
 | AI assistance disclosure | PASS | `contribution_statement.md` and the final report disclose GitHub Copilot/Copilot SDK and ChatGPT/Codex. Course-policy review remains the students' responsibility. |
 
 ## Pinned-environment execution evidence
